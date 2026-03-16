@@ -1,0 +1,94 @@
+name: npm pack from JFrog (Artifactory)
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifactory_base_url:
+        description: "Artifactory base URL (e.g. https://yourcompany.jfrog.io)"
+        required: true
+        type: string
+        default: "https://soleng.jfrog.io"
+      npm_repo:
+        description: "Artifactory npm repo name (e.g. npm-virtual / npm-local / npm-remote)"
+        required: true
+        type: choice
+        options:
+          - Alex-noCuration-npm-Remote
+          - AlexCuration-npm-Remote
+      npm_package:
+        description: "npm package (example: lodash)"
+        required: true
+        default: "lodash"
+        type: string
+      npm_version:
+        description: "package version"
+        required: true
+        default: "4.17.11"
+        type: string
+        
+      node_version:
+        description: "Node.js version"
+        required: false
+        default: "20"
+        type: string
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 1) 安装 npm（通过安装 Node.js，自带 npm）
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Show versions
+        run: |
+          node -v
+          npm -v
+
+      # 2) 配置链接 JFrog npm 仓库（写入临时 .npmrc，避免污染仓库）
+      #    推荐用 Access Token（更安全），放在 GitHub Secrets：ARTIFACTORY_TOKEN
+      - name: Configure npm to use JFrog Artifactory
+        env:
+          ARTIFACTORY_BASE_URL: ${{ inputs.artifactory_base_url }}
+          NPM_REPO: ${{ inputs.npm_repo }}
+          ARTIFACTORY_TOKEN: ${{ secrets.ARTIFACTORY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # 规范化 registry URL（确保末尾有 /）
+          REGISTRY="${ARTIFACTORY_BASE_URL%/}/artifactory/api/npm/${NPM_REPO}/"
+          echo "Using registry: $REGISTRY"
+
+          # 写入临时 .npmrc（只对本 job 生效）
+          cat > .npmrc <<EOF
+          registry=$REGISTRY
+          always-auth=true
+          //${ARTIFACTORY_BASE_URL#https://}/artifactory/api/npm/${NPM_REPO}/:_authToken=${ARTIFACTORY_TOKEN}
+          EOF
+
+          # 如果你的 base_url 可能是 http（不推荐），也兼容一下
+          if [[ "$ARTIFACTORY_BASE_URL" == http://* ]]; then
+            cat >> .npmrc <<EOF
+          //${ARTIFACTORY_BASE_URL#http://}/artifactory/api/npm/${NPM_REPO}/:_authToken=${ARTIFACTORY_TOKEN}
+          EOF
+          fi
+
+          echo "Generated .npmrc:"
+          sed -E 's/(_authToken=).+/\1***REDACTED***/' .npmrc
+
+      # 4) 使用 npm pack 下载 
+      - name: npm pack package
+        env:
+          PACKAGE: ${{ inputs.npm_package }}
+          VERSION: ${{ inputs.npm_version }}
+        run: |
+
+          echo "Downloading $PACKAGE@$VERSION"
+
+          npm pack ${PACKAGE}@${VERSION}

@@ -23,7 +23,7 @@ on:
       npm_version:
         description: "package version"
         required: true
-        default: "4.17.11"
+        default: "4.17.10"
         type: string
         
       node_version:

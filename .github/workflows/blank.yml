@@ -7,14 +7,14 @@ on:
         description: "Artifactory base URL (e.g. https://yourcompany.jfrog.io)"
         required: true
         type: string
-        default: "https://soleng.jfrog.io"
+        default: "https://solenglatest.jfrog.io"
       npm_repo:
         description: "Artifactory npm repo name (e.g. npm-virtual / npm-local / npm-remote)"
         required: true
         type: choice
         options:
-          - Alex-noCuration-npm-Remote
-          - AlexCuration-npm-Remote
+          - alexwangjp-noCuration-npm-Remote
+          - alexwangjp-curation-npm-Remote
       npm_package:
         description: "npm package (example: lodash)"
         required: true
